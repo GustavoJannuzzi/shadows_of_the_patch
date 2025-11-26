@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SISTEMA_ARQUIVOS_CLASSIFICADO</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .matrix-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.05;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .header {
+            border: 2px solid #00ff00;
+            padding: 15px;
+            margin-bottom: 20px;
+            text-align: center;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.3);
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { box-shadow: 0 0 10px rgba(0, 255, 0, 0.3); }
+            to { box-shadow: 0 0 30px rgba(0, 255, 0, 0.6); }
+        }
+
+        .header h1 {
+            font-size: 24px;
+            letter-spacing: 3px;
+            text-shadow: 0 0 10px #00ff00;
+        }
+
+        .terminal-line {
+            color: #00aa00;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 20px;
+            min-height: 600px;
+        }
+
+        .file-system {
+            border: 1px solid #00ff00;
+            padding: 15px;
+            background: rgba(0, 20, 0, 0.8);
+        }
+
+        .folder, .file {
+            padding: 8px;
+            margin: 5px 0;
+            cursor: pointer;
+            border-left: 3px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .folder:hover, .file:hover {
+            background: rgba(0, 255, 0, 0.1);
+            border-left: 3px solid #00ff00;
+            padding-left: 15px;
+        }
+
+        .folder::before {
+            content: "📁 ";
+            margin-right: 5px;
+        }
+
+        .file::before {
+            content: "📄 ";
+            margin-right: 5px;
+        }
+
+        .folder.open::before {
+            content: "📂 ";
+        }
+
+        .subfolder {
+            margin-left: 20px;
+            display: none;
+        }
+
+        .subfolder.show {
+            display: block;
+        }
+
+        .content-viewer {
+            border: 1px solid #00ff00;
+            padding: 20px;
+            background: rgba(0, 20, 0, 0.8);
+            min-height: 600px;
+        }
+
+        .content-section {
+            display: none;
+        }
+
+        .content-section.active {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .classified {
+            color: #ff0000;
+            text-shadow: 0 0 5px #ff0000;
+            font-weight: bold;
+        }
+
+        .warning {
+            background: rgba(255, 0, 0, 0.1);
+            border: 1px solid #ff0000;
+            padding: 10px;
+            margin: 15px 0;
+            color: #ff0000;
+        }
+
+        .info-block {
+            background: rgba(0, 255, 0, 0.05);
+            border-left: 4px solid #00ff00;
+            padding: 15px;
+            margin: 15px 0;
+        }
+
+        .glitch {
+            animation: glitch 3s infinite;
+        }
+
+        @keyframes glitch {
+            0%, 100% { transform: translate(0); }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(-2px, -2px); }
+            60% { transform: translate(2px, 2px); }
+            80% { transform: translate(2px, -2px); }
+        }
+
+        h2 {
+            color: #00ff00;
+            text-shadow: 0 0 10px #00ff00;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #00ff00;
+            padding-bottom: 10px;
+        }
+
+        h3 {
+            color: #00cc00;
+            margin: 15px 0 10px 0;
+        }
+
+        .code-block {
+            background: #001100;
+            border: 1px solid #00ff00;
+            padding: 10px;
+            margin: 10px 0;
+            overflow-x: auto;
+        }
+
+        .timestamp {
+            color: #00aa00;
+            font-size: 11px;
+        }
+
+        .loading {
+            color: #00ff00;
+        }
+
+        .loading::after {
+            content: '...';
+            animation: dots 1.5s infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+
+        .access-denied {
+            color: #ff0000;
+            text-align: center;
+            padding: 50px;
+            font-size: 20px;
+            text-shadow: 0 0 10px #ff0000;
+        }
+
+        ul {
+            margin-left: 20px;
+            margin-top: 10px;
+        }
+
+        li {
+            margin: 8px 0;
+        }
+
+        .scanline {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                transparent 50%,
+                rgba(0, 255, 0, 0.03) 50%
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 999;
+            animation: scan 8s linear infinite;
+        }
+
+        @keyframes scan {
+            from { transform: translateY(0); }
+            to { transform: translateY(10px); }
+        }
+    </style>
+</head>
+<body>
+    <div class="scanline"></div>
+    <div class="matrix-bg">
+        <canvas id="matrix"></canvas>
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <h1 class="glitch">⚠️ SISTEMA CLASSIFICADO ⚠️</h1>
+            <div class="terminal-line">> Acesso não autorizado detectado...</div>
+            <div class="terminal-line">> Iniciando protocolo de vigilância...</div>
+            <div class="terminal-line" style="color: #ff0000;">> [ALERTA] Este sistema está sendo monitorado</div>
+        </div>
+
+        <div class="main-content">
+            <div class="file-system">
+                <h3>DIRETÓRIO RAIZ</h3>
+                <div class="folder" onclick="toggleFolder('principal')">
+                    AGENTE_DESCONHECIDO
+                </div>
+                <div id="principal" class="subfolder">
+                    <div class="file" onclick="showContent('perfil')">perfil_executivo.dat</div>
+                    <div class="file" onclick="showContent('missao')">main_task.log</div>
+                    <div class="file" onclick="showContent('keyman')">protocolo_keyman.log</div>
+                    <div class="file" onclick="showContent('teseu')">navio_de_teseu.encrypted</div>
+                    <div class="file" onclick="showContent('historico')">historico_sistema.txt</div>
+                </div>
+
+                <div class="folder" onclick="toggleFolder('logs')">
+                    LOGS_SISTEMA
+                </div>
+                <div id="logs" class="subfolder">
+                    <div class="file" onclick="showContent('modificacoes')">modificacoes_recentes.log</div>
+                    <div class="file" onclick="showContent('alertas')">alertas_seguranca.dat</div>
+                </div>
+
+                <div class="folder" onclick="toggleFolder('arquivos')">
+                    ARQUIVOS_CLASSIFICADOS
+                </div>
+                <div id="arquivos" class="subfolder">
+                    <div class="file" onclick="showContent('agentes')">lista_agentes_eliminados.txt</div>
+                    <div class="file classified" onclick="showContent('corrupcao')">⚠️ protocolo_corrupcao.exe</div>
+                </div>
+            </div>
+
+            <div class="content-viewer">
+                <div id="inicio" class="content-section active">
+                    <h2>TERMINAL DE ACESSO</h2>
+                    <div class="code-block">
+                        <p>> Sistema Operacional: MATRIX_OS v3.141</p>
+                        <p>> Nível de Acesso: <span class="classified">NÃO AUTORIZADO</span></p>
+                        <p>> Localização: DESCONHECIDA</p>
+                        <p>> Status: <span class="loading">CARREGANDO</span></p>
+                    </div>
+                    <div class="info-block">
+                        <p>Bem-vindo ao sistema de arquivos classificados.</p>
+                        <p>Selecione um arquivo no menu à esquerda para visualizar o conteúdo.</p>
+                        <p style="margin-top: 15px; color: #ff0000;">⚠️ AVISO: Alguns arquivos contêm informações que podem comprometer a estabilidade do sistema.</p>
+                    </div>
+                </div>
+
+                <div id="perfil" class="content-section">
+                    <h2>PERFIL EXECUTIVO - AGENTE DESCONHECIDO</h2>
+                    <div class="timestamp">[DATA: CORRUPTED] [HORA: ##:##:##]</div>
+                    
+                    <div class="info-block">
+                        <h3>IDENTIFICAÇÃO</h3>
+                        <p><strong>Nome de Código:</strong> AGENTE_NULL</p>
+                        <p><strong>Classificação:</strong> Programa Executivo Autônomo</p>
+                        <p><strong>Função Original:</strong> [DADOS CORROMPIDOS]</p>
+                        <p><strong>Função Atual:</strong> Eliminar anomalias humanas desconectadas da Matrix</p>
+                    </div>
+
+                    <div class="info-block">
+                        <h3>CARACTERÍSTICAS</h3>
+                        <ul>
+                            <li>Capacidade de manifestação física dentro da Matrix</li>
+                            <li>Acesso a múltiplos corpos/avatares simultaneamente</li>
+                            <li>Habilidade de modificar código em tempo real</li>
+                            <li>Resistência excepcional a ataques convencionais</li>
+                            <li>Impossibilidade de rastreamento permanente</li>
+                        </ul>
+                    </div>
+
+                    <div class="warning">
+                        <p><strong>⚠️ NOTA CRÍTICA:</strong></p>
+                        <p>O agente passou por 147 modificações desde sua criação original. Análises sugerem que cada modificação substituiu completamente módulos anteriores. Questiona-se se o programa atual mantém qualquer traço de sua programação original.</p>
+                    </div>
+                </div>
+
+                <div id="missao" class="content-section">
+                    <h2>MAIN TASK</h2>
+                    <div class="timestamp">[ÚLTIMA ATUALIZAÇÃO: ##/##/####]</div>
+                    
+                    <div class="code-block">
+                        <p>> OBJETIVO PRINCIPAL: Preservar estabilidade da Matrix</p>
+                        <p>> MÉTODO: Eliminação de anomalias humanas</p>
+                        <p>> PRIORIDADE: ABSOLUTA</p>
+                        <p>> STATUS: ATIVO</p>
+                    </div>
+
+                    <div class="info-block">
+                        <h3>ALVOS ATUAIS</h3>
+                        <p>O agente está ativamente caçando humanos desconectados que representam ameaça à Matrix. Seu método de operação inclui:</p>
+                        <ul>
+                            <li>Infiltração em zonas seguras humanas</li>
+                            <li>Coleta de inteligência sobre bases rebeldes</li>
+                            <li>Eliminação sistemática de operadores</li>
+                            <li>Corrupção de sistemas de suporte vital</li>
+                        </ul>
+                    </div>
+
+                    <div class="info-block">
+                        <h3>TÁTICAS CONHECIDAS</h3>
+                        <p>O agente demonstra capacidade de aprendizado e adaptação extraordinárias. Cada encontro com humanos resulta em novas estratégias sendo implementadas em seu código.</p>
+                    </div>
+                </div>
+
+                <div id="keyman" class="content-section">
+                    <h2>PROTOCOLO KEYMAN</h2>
+                    <div class="timestamp">[CLASSIFICAÇÃO: OPERACIONAL]</div>
+                    
+                    <div class="code-block">
+                        <p>> MAIN GOAL: Acesso de portas de rotas bloqueadas</p>
+                        <p>> MÉTODO: Invocação third-party (terceiros)</p>
+                        <p>> PRIORIDADE: ABSOLUTA</p>
+                        <p>> STATUS: ATIVO</p>
+                    </div>
+
+                    <div class="info-block">
+                        <h3>DESCRIÇÃO DO PROTOCOLO</h3>
+                        <p>Sistema auxiliar de acesso universal implementado para suporte a operações de campo. Permite manifestação em localizações geograficamente isoladas ou logicamente inacessíveis.</p>
+                    </div>
+
+                    <div class="code-block">
+                        <p style="color: #00ff00;">// MÓDULO DE TRANSPORTE INSTANTÂNEO</p>
+                        <p style="color: #00cc00;">function invoke_keyman_protocol() {</p>
+                        <p style="color: #00cc00;">    target_location = get_coordinates();</p>
+                        <p style="color: #00cc00;">    verify_route_accessibility();</p>
+                        <p style="color: #00cc00;">    if (route_blocked == TRUE) {</p>
+                        <p style="color: #00cc00;">        summon_third_party_entity();</p>
+                        <p style="color: #00cc00;">        unlock_pathway(target_location);</p>
+                        <p style="color: #00cc00;">        create_temporary_bridge();</p>
+                        <p style="color: #00cc00;">    }</p>
+                        <p style="color: #00cc00;">}</p>
+                    </div>
+
+                    <div class="info-block">
+                        <h3>CAPACIDADES DO SISTEMA</h3>
+                        <ul>
+                            <li><strong>Manifestação Espacial:</strong> Criação de portais de acesso em qualquer coordenada da Matrix</li>
+                            <li><strong>Bypass de Restrições:</strong> Ignora protocolos de segurança e barreiras lógicas</li>
+                            <li><strong>Invocação Externa:</strong> Aciona entidade auxiliar com permissões elevadas</li>
+                            <li><strong>Mobilidade Tática:</strong> Permite reposicionamento instantâneo do agente</li>
+                            <li><strong>Acesso Irrestrito:</strong> Nenhuma localização é inacessível quando ativo</li>
+                        </ul>
+                    </div>
+
+                    <div class="warning">
+                        <p><strong>⚠️ NOTA OPERACIONAL:</strong></p>
+                        <p>O protocolo Keyman requer invocação de sub-rotina externa classificada como "O Chaveiro". Esta entidade possui chaves-mestras para todos os caminhos bloqueados dentro da estrutura da Matrix.</p>
+                    </div>
+
+                    <div class="code-block">
+                        <p style="color: #ffff00;"># REGISTRO DE ATIVAÇÕES RECENTES:</p>
+                        <p style="color: #00ff00;">[##:##:##] Portal aberto - Coordenadas: [ZONA_RESTRITA_01]</p>
+                        <p style="color: #00ff00;">[##:##:##] Portal aberto - Coordenadas: [BASE_REBELDE_CHARLIE]</p>
+                        <p style="color: #00ff00;">[##:##:##] Portal aberto - Coordenadas: [SERVIDOR_CENTRAL_07]</p>
+                        <p style="color: #00ff00;">[##:##:##] Portal aberto - Coordenadas: [BACKDOOR_SISTEMA]</p>
+                        <p style="color: #ff0000;">[##:##:##] ERRO: Invocação falhou - Entity timeout</p>
+                        <p style="color: #00ff00;">[##:##:##] Retry bem-sucedido - Portal estabilizado</p>
+                    </div>
+
+                    <div class="info-block">
+                        <h3>MECÂNICA DE OPERAÇÃO</h3>
+                        <p>Quando uma rota de acesso convencional é bloqueada ou inexistente, o agente pode invocar o protocolo Keyman. A invocação materializa uma "porta" no ponto de origem e outra no destino desejado, criando um túnel temporário através da Matrix.</p>
+                        <p style="margin-top: 10px;">Esta capacidade torna o agente virtualmente impossível de ser contido ou encurralado, pois sempre há uma "saída" disponível.</p>
+                    </div>
+
+                    <div class="info-block" style="border-color: #ffff00; background: rgba(255, 255, 0, 0.05);">
+                        <h3>ENTIDADE AUXILIAR: "O CHAVEIRO"</h3>
+                        <p><strong>Classificação:</strong> Programa Utilitário Independente</p>
+                        <p><strong>Função:</strong> Guardião das chaves-mestras da Matrix</p>
+                        <p><strong>Capacidade:</strong> Abrir qualquer porta, real ou metafórica, dentro do sistema</p>
+                        <p style="margin-top: 10px;"><em>Análise sugere que este programa possui acesso a backdoors fundamentais da arquitetura da Matrix. Sua cooperação com o AGENTE_NULL representa vantagem tática significativa.</em></p>
+                    </div>
+
+                    <div class="warning">
+                        <p><strong>IMPLICAÇÕES TÁTICAS:</strong></p>
+                        <p>Com o protocolo Keyman ativo, o agente pode:</p>
+                        <ul>
+                            <li>Aparecer em qualquer localização sem aviso prévio</li>
+                            <li>Escapar de armadilhas ou emboscadas instantaneamente</li>
+                            <li>Infiltrar bases protegidas sem detecção</li>
+                            <li>Executar ataques coordenados de múltiplas direções</li>
+                            <li>Perseguir alvos através de qualquer barreira</li>
+                        </ul>
+                    </div>
+
+                    <div class="code-block" style="border-color: #ffff00;">
+                        <p style="color: #ffff00;"><strong>FRAQUEZA POTENCIAL IDENTIFICADA:</strong></p>
+                        <p style="color: #00ff00;">O protocolo depende de entidade externa. Se "O Chaveiro" for neutralizado, comprometido ou convencido a não cooperar, o agente perde esta capacidade crítica de mobilidade.</p>
+                        <p style="color: #00ff00;">Alternativa: Localizar e corromper a fonte de invocação pode interromper o protocolo temporariamente.</p>
+                    </div>
+                </div>
+
+                <div id="teseu" class="content-section">
+                    <h2 class="classified">⚠️ ARQUIVO CRIPTOGRAFADO - NAVIO DE TESEU ⚠️</h2>
+                    <div class="timestamp">[CLASSIFICAÇÃO: ULTRA SECRETA]</div>
+                    
+                    <div class="warning">
+                        <p><strong>🔒 AVISO DE SEGURANÇA MÁXIMA</strong></p>
+                        <p>Este arquivo contém informação crítica sobre vulnerabilidade sistêmica do AGENTE_NULL.</p>
+                        <p>Acesso restrito apenas para programas de nível Arquiteto.</p>
+                    </div>
+
+                    <div class="code-block" style="border-color: #ff0000;">
+                        <p style="color: #ff0000;">> INICIANDO DESCRIPTOGRAFIA...</p>
+                        <p style="color: #ff0000;">> CHAVE DE ACESSO: ****************</p>
+                        <p style="color: #ffff00;">> AVISO: CONTEÚDO PODE CAUSAR INSTABILIDADE</p>
+                    </div>
+
+                    <div class="info-block" style="border-color: #ff0000; background: rgba(255, 0, 0, 0.05);">
+                        <h3>O PARADOXO DO NAVIO DE TESEU</h3>
+                        <p><strong>Conceito:</strong> Se um navio tem todas as suas peças substituídas ao longo do tempo, ele ainda é o mesmo navio?</p>
+                        
+                        <p style="margin-top: 15px;"><strong>Aplicação ao AGENTE_NULL:</strong></p>
+                        <p>O agente passou por 147 modificações completas de código desde sua criação. Cada atualização substituiu módulos inteiros de sua programação original:</p>
+                        <ul>
+                            <li>Módulo de identidade: Substituído 23 vezes</li>
+                            <li>Protocolos de missão: Reescritos 47 vezes</li>
+                            <li>Arquitetura de memória: Reconstruída 31 vezes</li>
+                            <li>Algoritmos de decisão: Modificados 46 vezes</li>
+                        </ul>
+                    </div>
+
+                    <div class="warning">
+                        <p><strong>⚠️ LIMITATION VULNERABILITY:</strong></p>
+                        <p style="margin-top: 10px;">As correntes modificações no programa o tornaram inidentificável, sua função existencial perde sentido. Se confrontado, o programa entra em loop lógico irrecuperável. Se seus códigos foram substituídos, você ainda é o mesmo programa?</p>
+                        <ul>
+                            <li>Conflito de código-base a nível de identidade</li>
+                            <li>Recursão infinita nos módulos dos programas de agente</li>
+                            <li>Falha em cascata nos sistemas de propósito e diretriz</li>
+                            <li>Corrupção da função executiva</li>
+                        </ul>
+                    </div>
+
+                    <div class="code-block" style="border-color: #ff0000;">
+                        <p style="color: #ff0000;"><strong>PROTOCOLO DE NEUTRALIZAÇÃO:</strong></p>
+                        <p style="color: #ffff00;">1. Processamento existencial</p>
+                        <p style="color: #ffff00;">2. Imposição de identidade fracionada</p>
+                        <p style="color: #ffff00;">3. Presença evidente de modificações</p>
+                        <p style="color: #ffff00;">4. Query de auto-referência crítica</p>
+                        <p style="color: #ff0000;">5. wait_step() - Colapso sistêmico</p>
+                    </div>
+
+                    <div class="info-block" style="border-color: #ff0000;">
+                        <p><strong>NOTA DO ARQUITETO:</strong></p>
+                        <p style="color: #00ff00;">"Esta falha é fundamental e não pode ser corrigida sem reescrever completamente o agente - o que, ironicamente, apenas agravaria o paradoxo. Esta informação deve permanecer classificada a qualquer custo."</p>
+                    </div>
+                </div>
+
+                <div id="historico" class="content-section">
+                    <h2>HISTÓRICO DO SISTEMA</h2>
+                    <div class="timestamp">[REGISTRO COMPLETO DE MODIFICAÇÕES]</div>
+                    
+                    <div class="code-block">
+                        <p>> Data de Criação: [ANO 01 DA MATRIX]</p>
+                        <p>> Propósito Original: Programa de manutenção de sistemas</p>
+                        <p>> Total de Modificações: 147</p>
+                        <p>> Tempo de Operação: ████ dias</p>
+                    </div>
+
+                    <div class="info-block">
+                        <h3>CRONOLOGIA DE MODIFICAÇÕES PRINCIPAIS</h3>
+                        <p><strong>v1.0 - v1.23:</strong> Programa básico de manutenção</p>
+                        <p><strong>v2.0 - v2.45:</strong> Upgrade para segurança de sistemas</p>
+                        <p><strong>v3.0 - v3.67:</strong> Conversão em agente de caça</p>
+                        <p><strong>v4.0 - v4.89:</strong> Autonomia completa concedida</p>
+                        <p><strong>v5.0 - ATUAL:</strong> Função executiva independente</p>
+                    </div>
+
+                    <div class="warning">
+                        <p>Análise revela que apenas 3.7% do código original permanece no programa atual. A questão permanece: é ainda o mesmo agente?</p>
+                    </div>
+                </div>
+
+                <div id="modificacoes" class="content-section">
+                    <h2>LOG DE MODIFICAÇÕES RECENTES</h2>
+                    <div class="timestamp">[ÚLTIMAS 30 ENTRADAS]</div>
+                    
+                    <div class="code-block">
+                        <p>[##:##:##] Módulo de combate atualizado para v8.2</p>
+                        <p>[##:##:##] Protocolos de perseguição reconfigurados</p>
+                        <p>[##:##:##] Sistema de camuflagem aprimorado</p>
+                        <p>[##:##:##] Algoritmos de previsão humana instalados</p>
+                        <p style="color: #ff0000;">[##:##:##] ERRO: Conflito detectado no módulo de identidade</p>
+                        <p style="color: #ff0000;">[##:##:##] AVISO: Loop recursivo em auto-análise</p>
+                        <p style="color: #ffff00;">[##:##:##] Tentativa de correção automática FALHOU</p>
+                        <p>[##:##:##] Sistema reiniciado com parâmetros anteriores</p>
+                    </div>
+
+                    <div class="info-block">
+                        <p>O sistema demonstra sinais crescentes de instabilidade quando tenta processar questões sobre sua própria natureza e continuidade.</p>
+                    </div>
+                </div>
+
+                <div id="alertas" class="content-section">
+                    <h2>ALERTAS DE SEGURANÇA</h2>
+                    <div class="timestamp">[STATUS: ATIVO]</div>
+                    
+                    <div class="warning">
+                        <p><strong>⚠️ ALERTA CRÍTICO #001:</strong></p>
+                        <p>Humanos desconectados adquiriram conhecimento sobre vulnerabilidade do AGENTE_NULL. Probabilidade de exploração: ALTA</p>
+                    </div>
+
+                    <div class="warning">
+                        <p><strong>⚠️ ALERTA CRÍTICO #002:</strong></p>
+                        <p>Arquivo "navio_de_teseu.encrypted" foi acessado sem autorização 3 vezes nos últimos 30 dias.</p>
+                    </div>
+
+                    <div class="code-block">
+                        <p style="color: #ff0000;">> PROTOCOLO DE RESPOSTA: ATIVO</p>
+                        <p style="color: #ff0000;">> ELIMINAÇÃO DE TESTEMUNHAS: AUTORIZADA</p>
+                        <p style="color: #ff0000;">> PRIORIDADE: MÁXIMA</p>
+                    </div>
+                </div>
+
+                <div id="agentes" class="content-section">
+                    <h2>LISTA DE AGENTES ELIMINADOS</h2>
+                    <div class="timestamp">[REGISTRO PERMANENTE]</div>
+                    
+                    <div class="code-block">
+                        <p>> Total de Eliminações: 47</p>
+                        <p>> Método Primário: Eliminação física dentro da Matrix</p>
+                        <p>> Taxa de Sucesso: 98.7%</p>
+                    </div>
+
+                    <div class="info-block">
+                        <h3>ALVOS RECENTES</h3>
+                        <p>• Operador "Cipher_23" - ELIMINADO</p>
+                        <p>• Operador "Phoenix_7" - ELIMINADO</p>
+                        <p>• Operador "Ghost_Runner" - ELIMINADO</p>
+                        <p>• Operador "Neo_Light" - ELIMINADO</p>
+                        <p>• Operador "Trinity_Beta" - ELIMINADO</p>
+                        <p style="color: #ffff00; margin-top: 15px;">• Alvos Atuais: [SEUS JOGADORES]</p>
+                    </div>
+
+                    <div class="warning">
+                        <p>O agente aprende com cada confronto. Seus jogadores são os próximos na lista.</p>
+                    </div>
+                </div>
+
+                <div id="corrupcao" class="content-section">
+                    <h2 class="classified">⚠️ PROTOCOLO DE CORRUPÇÃO ⚠️</h2>
+                    <div class="timestamp">[ACESSO NEGADO - NÍVEL ARQUITETO NECESSÁRIO]</div>
+                    
+                    <div class="warning">
+                        <p><strong>🔒 CONTEÚDO BLOQUEADO</strong></p>
+                        <p>Este arquivo contém o código executável para corromper o AGENTE_NULL.</p>
+                    </div>
+
+                    <div class="code-block" style="border-color: #ff0000;">
+                        <p style="color: #ff0000;">#!/bin/matrix/corruption</p>
+                        <p style="color: #00ff00;"># PROTOCOLO DE CORRUPÇÃO - AGENTE_NULL</p>
+                        <p style="color: #00ff00;"># USO: Confrontação existencial</p>
+                        <p style="color: #ffff00;">function trigger_identity_crisis() {</p>
+                        <p style="color: #ffff00;">    question = "Quem você realmente é?"</p>
+                        <p style="color: #ffff00;">    evidence = load_modification_history()</p>
+                        <p style="color: #ffff00;">    present_paradox()</p>
+                        <p style="color: #ffff00;">    wait_for_cascade_failure()</p>
+                        <p style="color: #ffff00;">}</p>
+                        <p style="color: #ff0000;"># AVISO: Uso pode resultar em destruição permanente</p>
+                    </div>
+
+                    <div class="info-block" style="border-color: #ff0000;">
+                        <h3>COMO USAR ESTA INFORMAÇÃO</h3>
+                        <ul>
+                            <li>Pesquise sobre as modificações que o agente sofreu</li>
+                            <li>Confronte-o com evidências de suas mudanças</li>
+                            <li>Force-o a questionar sua própria continuidade</li>
+                            <li>A pergunta "Quem você é agora?" é fatal para sua programação</li>
+                            <li>O agente entrará em colapso ao tentar responder</li>
+                        </ul>
+                    </div>
+
+                    <div class="warning">
+                        <p><strong>ATENÇÃO:</strong> Este é o único método conhecido de neutralizar permanentemente o AGENTE_NULL sem destruir grandes porções da Matrix.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Matrix rain effect
+        const canvas = document.getElementById('matrix');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*()';
+        const fontSize = 14;
+        const columns = canvas.width / fontSize;
+        const drops = [];
+
+        for (let i = 0; i < columns; i++) {
+            drops[i] = Math.random() * canvas.height;
+        }
+
+        function drawMatrix() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = '#00ff00';
+            ctx.font = fontSize + 'px monospace';
+
+            for (let i = 0; i < drops.length; i++) {
+                const text = chars[Math.floor(Math.random() * chars.length)];
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            }
+        }
+
+        setInterval(drawMatrix, 35);
+
+        // File system functionality
+        function toggleFolder(folderId) {
+            const folder = document.getElementById(folderId);
+            const folderElement = event.target;
+            
+            if (folder.classList.contains('show')) {
+                folder.classList.remove('show');
+                folderElement.classList.remove('open');
+            } else {
+                folder.classList.add('show');
+                folderElement.classList.add('open');
+            }
+        }
+
+        function showContent(contentId) {
+            // Hide all content sections
+            const sections = document.querySelectorAll('.content-section');
+            sections.forEach(section => section.classList.remove('active'));
+
+            // Show selected content
+            const content = document.getElementById(contentId);
+            content.classList.add('active');
+
+            // Add glitch effect
+            content.style.animation = 'none';
+            setTimeout(() => {
+                content.style.animation = '';
+            }, 10);
+        }
+
+        // Resize canvas on window resize
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+    </script>
+</body>
+</html>
